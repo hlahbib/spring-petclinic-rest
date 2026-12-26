@@ -19,6 +19,7 @@ package org.springframework.samples.petclinic.rest.controller.v1;
 import java.util.Collection;
 import java.util.List;
 
+import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -88,7 +89,12 @@ public class OwnerRestControllerV1 implements OwnersApi {
     @PreAuthorize("hasRole(@roles.OWNER_ADMIN)")
     @Override
     public ResponseEntity<OwnerDto> getOwner(Integer ownerId) {
-        Owner owner = this.clinicService.findOwnerById(ownerId);
+        Owner owner;
+        try {
+            owner = this.clinicService.findOwnerById(ownerId);
+        } catch (DataRetrievalFailureException ex) {
+            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+        }
         if (owner == null) {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND);
         }

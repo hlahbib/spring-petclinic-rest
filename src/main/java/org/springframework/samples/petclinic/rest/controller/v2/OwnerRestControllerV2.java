@@ -1,5 +1,6 @@
 package org.springframework.samples.petclinic.rest.controller.v2;
 
+import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -8,10 +9,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.samples.petclinic.mapper.OwnerMapper;
 import org.springframework.samples.petclinic.model.Owner;
 import org.springframework.samples.petclinic.rest.api.OwnerV2Api;
+import org.springframework.samples.petclinic.rest.dto.OwnerDto;
 import org.springframework.samples.petclinic.rest.dto.OwnerPageDto;
 import org.springframework.samples.petclinic.service.ClinicService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestMapping;
 
@@ -37,5 +41,20 @@ public class OwnerRestControllerV2 implements OwnerV2Api {
             lastName,
             PageRequest.of(pageNumber, pageSize, Sort.by("id")));
         return new ResponseEntity<>(ownerMapper.toOwnerPageDto(owners), HttpStatus.OK);
+    }
+
+    @PreAuthorize("hasRole(@roles.OWNER_ADMIN)")
+    @GetMapping("/v2/owners/{ownerId}")
+    public ResponseEntity<OwnerDto> getOwner(@PathVariable("ownerId") Integer ownerId) {
+        Owner owner;
+        try {
+            owner = this.clinicService.findOwnerById(ownerId);
+        } catch (DataRetrievalFailureException ex) {
+            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+        }
+        if (owner == null) {
+            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+        }
+        return new ResponseEntity<>(ownerMapper.toOwnerDto(owner), HttpStatus.OK);
     }
 }
