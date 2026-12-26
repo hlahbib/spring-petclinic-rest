@@ -15,15 +15,21 @@
  */
 package org.springframework.samples.petclinic.repository.springdatajpa;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 import org.springframework.samples.petclinic.model.Owner;
+import org.springframework.samples.petclinic.repository.LastNameNormalizer;
 import org.springframework.samples.petclinic.repository.OwnerRepository;
 
 /**
@@ -37,14 +43,33 @@ import org.springframework.samples.petclinic.repository.OwnerRepository;
 public interface SpringDataOwnerRepository extends OwnerRepository, Repository<Owner, Integer> {
 
     @Override
-    @Query("SELECT DISTINCT owner FROM Owner owner left join fetch owner.pets WHERE owner.lastName LIKE :lastName%")
-    Collection<Owner> findByLastName(@Param("lastName") String lastName);
+    default Collection<Owner> findByLastName(String lastName) {
+        String normalized = LastNameNormalizer.normalizeLastName(lastName);
+        List<Owner> owners = new ArrayList<>();
+        for (Owner owner : findAll()) {
+            if (LastNameNormalizer.matchesLastName(owner.getLastName(), normalized)) {
+                owners.add(owner);
+            }
+        }
+        owners.sort(Comparator.comparing(Owner::getId));
+        return owners;
+    }
 
     @Override
-    @Query(
-        value = "SELECT owner FROM Owner owner WHERE owner.lastName LIKE CONCAT(:lastName, '%')",
-        countQuery = "SELECT COUNT(owner) FROM Owner owner WHERE owner.lastName LIKE CONCAT(:lastName, '%')")
-    Page<Owner> findByLastName(@Param("lastName") String lastName, Pageable pageable);
+    default Page<Owner> findByLastName(String lastName, Pageable pageable) {
+        String normalized = LastNameNormalizer.normalizeLastName(lastName);
+        List<Owner> owners = new ArrayList<>();
+        for (Owner owner : findAll()) {
+            if (LastNameNormalizer.matchesLastName(owner.getLastName(), normalized)) {
+                owners.add(owner);
+            }
+        }
+        owners.sort(Comparator.comparing(Owner::getId));
+        int from = (int) pageable.getOffset();
+        int to = Math.min(from + pageable.getPageSize(), owners.size());
+        List<Owner> content = from >= owners.size() ? Collections.emptyList() : owners.subList(from, to);
+        return new PageImpl<>(content, pageable, owners.size());
+    }
 
     @Override
     @Query(
