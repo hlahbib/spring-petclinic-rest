@@ -15,7 +15,10 @@
  */
 package org.springframework.samples.petclinic.repository.jpa;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 import jakarta.persistence.EntityManager;
@@ -31,6 +34,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.orm.ObjectRetrievalFailureException;
 import org.springframework.samples.petclinic.model.Owner;
+import org.springframework.samples.petclinic.repository.LastNameNormalizer;
 import org.springframework.samples.petclinic.repository.OwnerRepository;
 import org.springframework.stereotype.Repository;
 
@@ -58,27 +62,39 @@ public class JpaOwnerRepositoryImpl implements OwnerRepository {
      * - creating a Ligtweight class (example here: https://community.jboss.org/wiki/LightweightClass)
      * - Turning on lazy-loading and using open session in view pattern
      */
+    @Override
     @SuppressWarnings("unchecked")
     public Collection<Owner> findByLastName(String lastName) {
         // using 'join fetch' because a single query should load both owners and pets
         // using 'left join fetch' because it might happen that an owner does not have pets yet
-        Query query = this.em.createQuery("SELECT DISTINCT owner FROM Owner owner left join fetch owner.pets WHERE owner.lastName LIKE :lastName");
-        query.setParameter("lastName", lastName + "%");
-        return query.getResultList();
+        Query query = this.em.createQuery("SELECT DISTINCT owner FROM Owner owner left join fetch owner.pets");
+        String normalized = LastNameNormalizer.normalizeLastName(lastName);
+        List<Owner> owners = new ArrayList<>();
+        for (Owner owner : (List<Owner>) query.getResultList()) {
+            if (LastNameNormalizer.matchesLastName(owner.getLastName(), normalized)) {
+                owners.add(owner);
+            }
+        }
+        owners.sort(Comparator.comparing(Owner::getId));
+        return owners;
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public Page<Owner> findByLastName(String lastName, Pageable pageable) throws DataAccessException {
-        Query query = this.em.createQuery("SELECT owner FROM Owner owner WHERE owner.lastName LIKE :lastName ORDER BY owner.id");
-        query.setParameter("lastName", lastName + "%");
-        query.setFirstResult((int) pageable.getOffset());
-        query.setMaxResults(pageable.getPageSize());
-        List<Owner> owners = query.getResultList();
-        Query countQuery = this.em.createQuery("SELECT COUNT(owner) FROM Owner owner WHERE owner.lastName LIKE :lastName");
-        countQuery.setParameter("lastName", lastName + "%");
-        long total = (long) countQuery.getSingleResult();
-        return new PageImpl<>(owners, pageable, total);
+        Query query = this.em.createQuery("SELECT owner FROM Owner owner ORDER BY owner.id");
+        String normalized = LastNameNormalizer.normalizeLastName(lastName);
+        List<Owner> owners = new ArrayList<>();
+        for (Owner owner : (List<Owner>) query.getResultList()) {
+            if (LastNameNormalizer.matchesLastName(owner.getLastName(), normalized)) {
+                owners.add(owner);
+            }
+        }
+        owners.sort(Comparator.comparing(Owner::getId));
+        int from = (int) pageable.getOffset();
+        int to = Math.min(from + pageable.getPageSize(), owners.size());
+        List<Owner> content = from >= owners.size() ? Collections.emptyList() : owners.subList(from, to);
+        return new PageImpl<>(content, pageable, owners.size());
     }
 
     @Override

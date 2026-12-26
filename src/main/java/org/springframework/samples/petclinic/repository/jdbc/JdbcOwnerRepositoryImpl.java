@@ -30,13 +30,17 @@ import org.springframework.samples.petclinic.model.Owner;
 import org.springframework.samples.petclinic.model.Pet;
 import org.springframework.samples.petclinic.model.PetType;
 import org.springframework.samples.petclinic.model.Visit;
+import org.springframework.samples.petclinic.repository.LastNameNormalizer;
 import org.springframework.samples.petclinic.repository.OwnerRepository;
 import org.springframework.samples.petclinic.util.EntityUtils;
 import org.springframework.stereotype.Repository;
 
 import javax.sql.DataSource;
 import jakarta.transaction.Transactional;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,35 +84,31 @@ public class JdbcOwnerRepositoryImpl implements OwnerRepository {
      */
     @Override
     public Collection<Owner> findByLastName(String lastName) throws DataAccessException {
-        Map<String, Object> params = new HashMap<>();
-        params.put("lastName", lastName + "%");
-        List<Owner> owners = this.namedParameterJdbcTemplate.query(
-            "SELECT id, first_name, last_name, address, city, telephone FROM owners WHERE last_name like :lastName",
-            params,
-            BeanPropertyRowMapper.newInstance(Owner.class)
-        );
-        loadOwnersPetsAndVisits(owners);
+        String normalized = LastNameNormalizer.normalizeLastName(lastName);
+        List<Owner> owners = new ArrayList<>();
+        for (Owner owner : findAll()) {
+            if (LastNameNormalizer.matchesLastName(owner.getLastName(), normalized)) {
+                owners.add(owner);
+            }
+        }
+        owners.sort(Comparator.comparing(Owner::getId));
         return owners;
     }
 
     @Override
     public Page<Owner> findByLastName(String lastName, Pageable pageable) throws DataAccessException {
-        Map<String, Object> params = new HashMap<>();
-        params.put("lastName", lastName + "%");
-        params.put("size", pageable.getPageSize());
-        params.put("offset", pageable.getOffset());
-        List<Owner> owners = this.namedParameterJdbcTemplate.query(
-            "SELECT id, first_name, last_name, address, city, telephone FROM owners WHERE last_name like :lastName ORDER BY id LIMIT :size OFFSET :offset",
-            params,
-            BeanPropertyRowMapper.newInstance(Owner.class)
-        );
-        loadOwnersPetsAndVisits(owners);
-        Long total = this.namedParameterJdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM owners WHERE last_name like :lastName",
-            params,
-            Long.class
-        );
-        return new PageImpl<>(owners, pageable, total == null ? 0 : total);
+        String normalized = LastNameNormalizer.normalizeLastName(lastName);
+        List<Owner> matching = new ArrayList<>();
+        for (Owner owner : findAll()) {
+            if (LastNameNormalizer.matchesLastName(owner.getLastName(), normalized)) {
+                matching.add(owner);
+            }
+        }
+        matching.sort(Comparator.comparing(Owner::getId));
+        int from = (int) pageable.getOffset();
+        int to = Math.min(from + pageable.getPageSize(), matching.size());
+        List<Owner> content = from >= matching.size() ? Collections.emptyList() : matching.subList(from, to);
+        return new PageImpl<>(content, pageable, matching.size());
     }
 
     /**
