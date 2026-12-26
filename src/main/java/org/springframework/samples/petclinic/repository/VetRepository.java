@@ -16,6 +16,7 @@
 package org.springframework.samples.petclinic.repository;
 
 import java.util.Collection;
+import java.util.Locale;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.samples.petclinic.model.Vet;
@@ -38,7 +39,26 @@ public interface VetRepository {
      * @return a <code>Collection</code> of <code>Vet</code>s
      */
     Collection<Vet> findAll() throws DataAccessException;
-    
+
+    /**
+     * Retrieve all <code>Vet</code>s whose first name or last name contains the given value, ignoring case.
+     *
+     * @param name the value to look for
+     * @return a <code>Collection</code> of matching <code>Vet</code>s
+     */
+    Collection<Vet> findByNameContaining(String name) throws DataAccessException;
+
+    /**
+     * Build a case-insensitive {@code LIKE} pattern matching the given value literally anywhere in a name.
+     */
+    static String toLikePattern(String name) {
+        String escaped = name.toLowerCase(Locale.ROOT)
+            .replace("!", "!!")
+            .replace("%", "!%")
+            .replace("_", "!_");
+        return "%" + escaped + "%";
+    }
+
 	Vet findById(int id) throws DataAccessException;
 
 	void save(Vet vet) throws DataAccessException;
