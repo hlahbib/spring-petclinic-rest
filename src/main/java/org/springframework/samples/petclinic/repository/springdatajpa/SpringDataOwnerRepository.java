@@ -16,15 +16,19 @@
 package org.springframework.samples.petclinic.repository.springdatajpa;
 
 import java.util.Collection;
+import java.util.Optional;
 
 import org.springframework.context.annotation.Profile;
+import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
+import org.springframework.orm.ObjectRetrievalFailureException;
 import org.springframework.samples.petclinic.model.Owner;
 import org.springframework.samples.petclinic.repository.OwnerRepository;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Spring Data JPA specialization of the {@link OwnerRepository} interface
@@ -53,6 +57,12 @@ public interface SpringDataOwnerRepository extends OwnerRepository, Repository<O
     Page<Owner> findAll(Pageable pageable);
 
     @Override
+    @Transactional(readOnly = true, noRollbackFor = DataRetrievalFailureException.class)
+    default Owner findById(int id) {
+        return findOwnerById(id)
+            .orElseThrow(() -> new ObjectRetrievalFailureException(Owner.class, id));
+    }
+
     @Query("SELECT owner FROM Owner owner left join fetch owner.pets WHERE owner.id =:id")
-    Owner findById(@Param("id") int id);
+    Optional<Owner> findOwnerById(@Param("id") int id);
 }
