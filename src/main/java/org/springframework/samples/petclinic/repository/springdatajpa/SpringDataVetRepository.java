@@ -15,8 +15,12 @@
  */
 package org.springframework.samples.petclinic.repository.springdatajpa;
 
+import java.util.Collection;
+
 import org.springframework.context.annotation.Profile;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 import org.springframework.samples.petclinic.model.Vet;
 import org.springframework.samples.petclinic.repository.VetRepository;
 
@@ -29,4 +33,15 @@ import org.springframework.samples.petclinic.repository.VetRepository;
 
 @Profile("spring-data-jpa")
 public interface SpringDataVetRepository extends VetRepository, Repository<Vet, Integer> {
+
+	@Override
+	default Collection<Vet> findByNameContaining(String name) {
+		return findByPattern(VetRepository.toLikePattern(name));
+	}
+
+	@Query("SELECT DISTINCT vet FROM Vet vet "
+		+ "WHERE LOWER(vet.firstName) LIKE :pattern ESCAPE '!' OR LOWER(vet.lastName) LIKE :pattern ESCAPE '!' "
+		+ "ORDER BY vet.lastName, vet.firstName")
+	Collection<Vet> findByPattern(@Param("pattern") String pattern);
+
 }

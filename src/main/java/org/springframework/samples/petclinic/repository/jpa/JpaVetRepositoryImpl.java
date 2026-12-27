@@ -53,6 +53,17 @@ public class JpaVetRepositoryImpl implements VetRepository {
 		return this.em.createQuery("SELECT vet FROM Vet vet").getResultList();
 	}
 
+	@SuppressWarnings("unchecked")
+	@Override
+	public Collection<Vet> findByNameContaining(String name) throws DataAccessException {
+		return this.em.createQuery(
+			"SELECT DISTINCT vet FROM Vet vet "
+				+ "WHERE LOWER(vet.firstName) LIKE :pattern ESCAPE '!' OR LOWER(vet.lastName) LIKE :pattern ESCAPE '!' "
+				+ "ORDER BY vet.lastName, vet.firstName")
+			.setParameter("pattern", VetRepository.toLikePattern(name))
+			.getResultList();
+	}
+
 	@Override
 	public void save(Vet vet) throws DataAccessException {
         if (vet.getId() == null) {

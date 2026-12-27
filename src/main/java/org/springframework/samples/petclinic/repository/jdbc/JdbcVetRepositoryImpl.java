@@ -79,6 +79,25 @@ public class JdbcVetRepositoryImpl implements VetRepository {
             "SELECT id, first_name, last_name FROM vets ORDER BY last_name,first_name",
             BeanPropertyRowMapper.newInstance(Vet.class)));
 
+        loadSpecialties(vets);
+        return vets;
+    }
+
+    @Override
+    public Collection<Vet> findByNameContaining(String name) throws DataAccessException {
+        Map<String, Object> params = new HashMap<>();
+        params.put("pattern", VetRepository.toLikePattern(name));
+        List<Vet> vets = new ArrayList<>(this.namedParameterJdbcTemplate.query(
+            "SELECT id, first_name, last_name FROM vets "
+                + "WHERE LOWER(first_name) LIKE :pattern ESCAPE '!' OR LOWER(last_name) LIKE :pattern ESCAPE '!' "
+                + "ORDER BY last_name, first_name",
+            params,
+            BeanPropertyRowMapper.newInstance(Vet.class)));
+        loadSpecialties(vets);
+        return vets;
+    }
+
+    private void loadSpecialties(List<Vet> vets) {
         // Retrieve the list of all possible specialties.
         final List<Specialty> specialties = this.jdbcTemplate.query(
             "SELECT id, name FROM specialties",
@@ -100,7 +119,6 @@ public class JdbcVetRepositoryImpl implements VetRepository {
                 vet.addSpecialty(specialty);
             }
         }
-        return vets;
     }
 
 	@Override
